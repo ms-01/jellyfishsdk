@@ -10,7 +10,7 @@ import {
 } from '@defichain/jellyfish-transaction'
 import { SignInputOption, TransactionSigner } from '@defichain/jellyfish-transaction-signature'
 import BigNumber from 'bignumber.js'
-import { EllipticPairProvider, FeeRateProvider, Prevout, PrevoutProvider } from '../provider'
+import { EllipticPairProvider, FeeRateProvider, Prevout, PrevoutProvider, SigningInfoProvider } from '../provider'
 import { calculateFeeP2WPKH } from './txn_fee'
 import { TxnBuilderError, TxnBuilderErrorType } from './txn_builder_error'
 import { EllipticPair } from '@defichain/jellyfish-crypto'
@@ -26,7 +26,8 @@ export abstract class P2WPKHTxnBuilder {
     public readonly feeProvider: FeeRateProvider,
     public readonly prevoutProvider: PrevoutProvider,
     public readonly ellipticPairProvider: EllipticPairProvider,
-    public readonly network: Network
+    public readonly network: Network,
+    public readonly signingInfoProvider?: SigningInfoProvider
   ) {
   }
 
@@ -165,7 +166,10 @@ export abstract class P2WPKHTxnBuilder {
     })
 
     try {
-      return await TransactionSigner.sign(transaction, inputs)
+      const signOption = this.signingInfoProvider !== undefined
+        ? await this.signingInfoProvider.getSigningOption()
+        : undefined
+      return await TransactionSigner.sign(transaction, inputs, signOption)
     } catch (err: any) {
       throw new TxnBuilderError(TxnBuilderErrorType.SIGN_TRANSACTION_ERROR, err.message)
     }

@@ -42,15 +42,39 @@ export interface SignInputOption {
 
 export interface SignOption {
   sigHashType?: SIGHASH
+  /**
+   * Optional 24-bit fork ID (0x000000 - 0xffffff) mixed into the BIP 143 signing digest
+   * as `sigHashType | (forkId << 8)` when `SIGHASH.FORKID` (0x40) is set.
+   * Defaults to 0.
+   */
+  forkId?: number
   validate?: {
     version?: boolean
     lockTime?: boolean
   }
 }
 
+const ZERO_HASH = '00'.repeat(32)
+
+function validateSigHashAndForkId (sigHashType: number, forkId: number): void {
+  if (!Number.isInteger(sigHashType) || sigHashType < 0x00 || sigHashType > 0xff) {
+    throw new Error(`invalid sigHashType: ${sigHashType} must be an integer between 0x00 and 0xff`)
+  }
+  const baseType = sigHashType & ~(SIGHASH.ANYONECANPAY | SIGHASH.FORKID)
+  if (baseType !== SIGHASH.ALL && baseType !== SIGHASH.NONE && baseType !== SIGHASH.SINGLE) {
+    throw new Error(`unsupported sigHashType: 0x${sigHashType.toString(16)}`)
+  }
+  if (!Number.isInteger(forkId) || forkId < 0 || forkId > 0xffffff) {
+    throw new Error(`invalid forkId: ${forkId} must be a 24-bit unsigned integer (0x000000 - 0xffffff)`)
+  }
+  if (forkId !== 0 && (sigHashType & SIGHASH.FORKID) === 0) {
+    throw new Error('non-zero forkId requires SIGHASH.FORKID flag to be set')
+  }
+}
+
 function hashPrevouts (transaction: Transaction, sigHashType: SIGHASH): string {
-  if (sigHashType !== SIGHASH.ALL) {
-    throw new Error('currently only SIGHASH.ALL is supported')
+  if ((sigHashType & SIGHASH.ANYONECANPAY) !== 0) {
+    return ZERO_HASH
   }
 
   const buffer = new SmartBuffer()
@@ -63,8 +87,9 @@ function hashPrevouts (transaction: Transaction, sigHashType: SIGHASH): string {
 }
 
 function hashSequence (transaction: Transaction, sigHashType: SIGHASH): string {
-  if (sigHashType !== SIGHASH.ALL) {
-    throw new Error('currently only SIGHASH.ALL is supported')
+  const baseType = sigHashType & 0x1f
+  if ((sigHashType & SIGHASH.ANYONECANPAY) !== 0 || baseType === SIGHASH.SINGLE || baseType === SIGHASH.NONE) {
+    return ZERO_HASH
   }
 
   const buffer = new SmartBuffer()
@@ -74,18 +99,30 @@ function hashSequence (transaction: Transaction, sigHashType: SIGHASH): string {
   return dSHA256(buffer.toBuffer()).toString('hex')
 }
 
-function hashOutputs (transaction: Transaction, sigHashType: SIGHASH): string {
-  if (sigHashType !== SIGHASH.ALL) {
-    throw new Error('currently only SIGHASH.ALL is supported')
+function hashOutputs (transaction: Transaction, index: number, sigHashType: SIGHASH): string {
+  const baseType = sigHashType & 0x1f
+  if (baseType !== SIGHASH.SINGLE && baseType !== SIGHASH.NONE) {
+    const buffer = new SmartBuffer()
+    if (transaction.version < 4) {
+      transaction.vout.forEach(vout => (new CVoutV2(vout)).toBuffer(buffer))
+    } else {
+      transaction.vout.forEach(vout => (new CVoutV4(vout)).toBuffer(buffer))
+    }
+    return dSHA256(buffer.toBuffer()).toString('hex')
   }
 
-  const buffer = new SmartBuffer()
-  if (transaction.version < 4) {
-    transaction.vout.forEach(vout => (new CVoutV2(vout)).toBuffer(buffer))
-  } else {
-    transaction.vout.forEach(vout => (new CVoutV4(vout)).toBuffer(buffer))
+  if (baseType === SIGHASH.SINGLE && index < transaction.vout.length) {
+    const buffer = new SmartBuffer()
+    const vout = transaction.vout[index]
+    if (transaction.version < 4) {
+      (new CVoutV2(vout)).toBuffer(buffer)
+    } else {
+      (new CVoutV4(vout)).toBuffer(buffer)
+    }
+    return dSHA256(buffer.toBuffer()).toString('hex')
   }
-  return dSHA256(buffer.toBuffer()).toString('hex')
+
+  return ZERO_HASH
 }
 
 /**
@@ -152,7 +189,12 @@ async function getScriptCode (vin: Vin, signInputOption: SignInputOption): Promi
   throw new Error('witnessScript required, only P2WPKH can be guessed')
 }
 
-async function asWitnessProgram (transaction: Transaction, vin: Vin, signInputOption: SignInputOption, sigHashType: SIGHASH): Promise<WitnessProgram> {
+async function asWitnessProgram (transaction: Transaction, index: number, signInputOption: SignInputOption, sigHashType: SIGHASH, forkId: number = 0): Promise<WitnessProgram> {
+  const vin = transaction.vin[index]
+  const digestHashType = (sigHashType & SIGHASH.FORKID) !== 0
+    ? ((sigHashType | ((forkId & 0xffffff) << 8)) >>> 0)
+    : (sigHashType & 0xff)
+
   return {
     version: transaction.version,
     hashPrevouts: hashPrevouts(transaction, sigHashType),
@@ -162,9 +204,9 @@ async function asWitnessProgram (transaction: Transaction, vin: Vin, signInputOp
     scriptCode: await getScriptCode(vin, signInputOption),
     value: signInputOption.prevout.value,
     sequence: vin.sequence,
-    hashOutputs: hashOutputs(transaction, sigHashType),
+    hashOutputs: hashOutputs(transaction, index, sigHashType),
     lockTime: transaction.lockTime,
-    hashType: sigHashType
+    hashType: digestHashType
   }
 }
 
@@ -184,17 +226,18 @@ export const TransactionSigner = {
    * @param {number} index of the vin to sign
    * @param {SignInputOption} option input option
    * @param {SIGHASH} sigHashType SIGHASH type
+   * @param {number} forkId optional 24-bit fork ID (0x000000 - 0xffffff), requires SIGHASH.FORKID if non-zero
    */
-  async signInput (transaction: Transaction, index: number, option: SignInputOption, sigHashType: SIGHASH = SIGHASH.ALL): Promise<Witness> {
-    const vin = transaction.vin[index]
-    const program = await asWitnessProgram(transaction, vin, option, sigHashType)
+  async signInput (transaction: Transaction, index: number, option: SignInputOption, sigHashType: SIGHASH = SIGHASH.ALL, forkId: number = 0): Promise<Witness> {
+    validateSigHashAndForkId(sigHashType, forkId)
+
+    const program = await asWitnessProgram(transaction, index, option, sigHashType, forkId)
     const preimage = new CWitnessProgram(program).asBuffer()
     const sigHash = dSHA256(preimage)
     const derSignature = await option.sign(sigHash)
-    const sigHashBuffer = Buffer.alloc(1, sigHashType)
 
-    // signature + pubKey
-    const signature = Buffer.concat([derSignature, Buffer.alloc(1, sigHashBuffer)])
+    // Append strictly 1 byte (sigHashType & 0xff); the 24-bit forkId is never serialized on the wire.
+    const signature = Buffer.concat([derSignature, Buffer.from([sigHashType & 0xff])])
     const pubkey: Buffer = await option.publicKey()
     return {
       scripts: [
@@ -211,11 +254,11 @@ export const TransactionSigner = {
   async sign (transaction: Transaction, inputOptions: SignInputOption[], option: SignOption = {}): Promise<TransactionSegWit> {
     TransactionSigner.validate(transaction, inputOptions, option)
 
-    const { sigHashType = SIGHASH.ALL } = option
+    const { sigHashType = SIGHASH.ALL, forkId = 0 } = option
 
     const witnesses: Witness[] = []
     for (let i = 0; i < transaction.vin.length; i++) {
-      const witness = await this.signInput(transaction, i, inputOptions[i], sigHashType)
+      const witness = await this.signInput(transaction, i, inputOptions[i], sigHashType, forkId)
       witnesses.push(witness)
     }
 
@@ -245,6 +288,9 @@ export const TransactionSigner = {
 
   validate (transaction: Transaction, inputOptions: SignInputOption[], option: SignOption) {
     const { lockTime = true } = (option.validate !== undefined) ? option.validate : {}
+    const { sigHashType = SIGHASH.ALL, forkId = 0 } = option
+
+    validateSigHashAndForkId(sigHashType, forkId)
 
     if (transaction.vin.length === 0) {
       throw new Error('vin.length = 0 - attempting to sign transaction without vin is not allowed')

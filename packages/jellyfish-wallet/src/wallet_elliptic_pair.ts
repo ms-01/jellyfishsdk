@@ -1,4 +1,5 @@
 import { Transaction, TransactionSegWit, Vout } from '@defichain/jellyfish-transaction'
+import { SignOption } from '@defichain/jellyfish-transaction-signature'
 import { EllipticPair } from '@defichain/jellyfish-crypto'
 
 /**
@@ -14,8 +15,9 @@ export interface WalletEllipticPair extends EllipticPair {
    *
    * @param {Transaction} transaction to sign
    * @param {Vout[]} prevouts of the transaction to fund this transaction
+   * @param {SignOption} [option] optional signing options (defaults to SIGHASH.ALL when omitted)
    * @return {TransactionSegWit} a signed transaction
    */
-  signTx: (transaction: Transaction, prevouts: Vout[]) => Promise<TransactionSegWit>
+  signTx: (transaction: Transaction, prevouts: Vout[], option?: SignOption) => Promise<TransactionSegWit>
 
 }

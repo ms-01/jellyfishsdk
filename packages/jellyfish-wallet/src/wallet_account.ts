@@ -1,4 +1,5 @@
 import { OP_CODES, Script, Transaction, TransactionSegWit, Vout } from '@defichain/jellyfish-transaction'
+import { SignOption } from '@defichain/jellyfish-transaction-signature'
 import { WalletEllipticPair } from './wallet_elliptic_pair'
 import { Bech32, Eth, HASH160 } from '@defichain/jellyfish-crypto'
 import { Network } from '@defichain/jellyfish-network'
@@ -98,8 +99,8 @@ export abstract class WalletAccount implements WalletEllipticPair {
     return await this.walletEllipticPair.sign(hash)
   }
 
-  async signTx (transaction: Transaction, prevouts: Vout[]): Promise<TransactionSegWit> {
-    return await this.walletEllipticPair.signTx(transaction, prevouts)
+  async signTx (transaction: Transaction, prevouts: Vout[], option?: SignOption): Promise<TransactionSegWit> {
+    return await this.walletEllipticPair.signTx(transaction, prevouts, option)
   }
 
   async verify (hash: Buffer, derSignature: Buffer): Promise<boolean> {

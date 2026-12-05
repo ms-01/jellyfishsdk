@@ -1,6 +1,7 @@
 import BigNumber from 'bignumber.js'
 import { EllipticPair } from '@defichain/jellyfish-crypto'
 import { Vout } from '@defichain/jellyfish-transaction'
+import { SignOption } from '@defichain/jellyfish-transaction-signature'
 
 export interface FeeRateProvider {
   /**
@@ -49,4 +50,13 @@ export interface EllipticPairProvider {
    * @return {EllipticPair}
    */
   get: (prevout: Prevout) => EllipticPair
+}
+
+export interface SigningInfoProvider {
+  /**
+   * Resolve the SignOption (e.g. SIGHASH.ALL_FORKID and 24-bit forkId) used when signing built transactions.
+   *
+   * @return {Promise<SignOption>}
+   */
+  getSigningOption: () => Promise<SignOption>
 }

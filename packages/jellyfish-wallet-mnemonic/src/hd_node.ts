@@ -4,7 +4,7 @@ import * as bip32 from 'bip32'
 import { WalletHdNode, WalletHdNodeProvider } from '@defichain/jellyfish-wallet'
 import { DERSignature } from '@defichain/jellyfish-crypto'
 import { SIGHASH, Transaction, TransactionSegWit, Vout } from '@defichain/jellyfish-transaction'
-import { TransactionSigner } from '@defichain/jellyfish-transaction-signature'
+import { SignOption, TransactionSigner } from '@defichain/jellyfish-transaction-signature'
 import { generateMnemonicWords, mnemonicToSeed, validateMnemonicSentence } from './mnemonic'
 
 /**
@@ -71,16 +71,17 @@ export class MnemonicHdNode implements WalletHdNode {
   }
 
   /**
-   * Sign a transaction with all prevout belong to this HdNode with SIGHASH.ALL
+   * Sign a transaction with all prevout belong to this HdNode (defaults to SIGHASH.ALL when option is omitted).
    * This implementation can only sign a P2WPKH, hence the implementing WalletAccount should only
    * recognize P2WPKH addresses encoded in bech32 format.
    *
    * @param {Transaction} transaction to sign
    * @param {Vout[]} prevouts of transaction to sign, ellipticPair will be mapped to current node
+   * @param {SignOption} [option] optional signing options (defaults to SIGHASH.ALL when omitted)
    * @return TransactionSegWit signed transaction ready to broadcast
    */
-  async signTx (transaction: Transaction, prevouts: Vout[]): Promise<TransactionSegWit> {
-    return await TransactionSigner.signPrevoutsWithEllipticPairs(transaction, prevouts, prevouts.map(() => this), {
+  async signTx (transaction: Transaction, prevouts: Vout[], option?: SignOption): Promise<TransactionSegWit> {
+    return await TransactionSigner.signPrevoutsWithEllipticPairs(transaction, prevouts, prevouts.map(() => this), option ?? {
       sigHashType: SIGHASH.ALL
     })
   }

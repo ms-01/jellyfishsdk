@@ -1,6 +1,8 @@
-import { Bech32, Elliptic, WIF } from '@defichain/jellyfish-crypto'
+import { Bech32, Elliptic, HASH160, WIF } from '@defichain/jellyfish-crypto'
 import { BigNumber } from 'bignumber.js'
 import { RegTestFoundationKeys, MainNet } from '@defichain/jellyfish-network'
+import { OP_CODES, SIGHASH, Transaction, Vout } from '@defichain/jellyfish-transaction'
+import { TransactionSigner } from '@defichain/jellyfish-transaction-signature'
 import { WalletClassic } from '../src'
 
 describe('WalletClassic', () => {
@@ -51,6 +53,46 @@ describe('WalletClassic', () => {
       tokenId: 0
     }])
     ).rejects.toThrow()
+  })
+
+  it('should default to SIGHASH.ALL and support SignOption with SIGHASH.ALL_FORKID on signTx', async () => {
+    const script = {
+      stack: [
+        OP_CODES.OP_0,
+        OP_CODES.OP_PUSHDATA(HASH160(await wallet.publicKey()), 'little')
+      ]
+    }
+    const txn: Transaction = {
+      version: 4,
+      vin: [{
+        txid: '9f96ade4b41d5433f4eda31e1738ec2b36f6e7d1420d94a6af99801a88f7f7ff',
+        index: 0,
+        script: { stack: [] },
+        sequence: 0xffffffff
+      }],
+      vout: [{
+        value: new BigNumber('5.98'),
+        script,
+        tokenId: 0
+      }],
+      lockTime: 0
+    }
+    const prevout: Vout = {
+      value: new BigNumber('6'),
+      script,
+      tokenId: 0
+    }
+
+    const legacy = await wallet.signTx(txn, [prevout])
+    expect(legacy.witness[0].scripts[0].hex.slice(-2)).toStrictEqual('01')
+
+    const forkIdOption = { sigHashType: SIGHASH.ALL_FORKID, forkId: 0x004446 }
+    const postDf25 = await wallet.signTx(txn, [prevout], forkIdOption)
+    const expected = await TransactionSigner.signPrevoutsWithEllipticPairs(txn, [prevout], [wallet], forkIdOption)
+
+    expect(postDf25.witness[0].scripts[0].hex.slice(-2)).toStrictEqual('41')
+    expect(postDf25.witness[0].scripts[0].hex).toStrictEqual(expected.witness[0].scripts[0].hex)
+    expect(postDf25.witness[0].scripts[0].hex).not.toStrictEqual(legacy.witness[0].scripts[0].hex)
   })
 })
 

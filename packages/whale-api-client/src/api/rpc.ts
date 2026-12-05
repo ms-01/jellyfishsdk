@@ -1,7 +1,10 @@
-import { JellyfishJSON, Precision, PrecisionPath } from '@defichain/jellyfish-api-core'
+import { blockchain, JellyfishJSON, Precision, PrecisionPath } from '@defichain/jellyfish-api-core'
 import { raiseIfError } from '../errors'
 import { WhaleApiClient } from '../whale.api.client'
 import { WhaleApiResponse } from '../whale.api.response'
+
+export type DvmSigHashTable = blockchain.DvmSigHashTable
+export type SigningInfo = blockchain.SigningInfo
 
 /**
  * @deprecated since 0.22.x, please use WhaleRpcClient directly
@@ -24,5 +27,14 @@ export class Rpc {
     const response: WhaleApiResponse<T> = JellyfishJSON.parse(responseRaw.body, precision)
     raiseIfError(response)
     return response.data
+  }
+
+  /**
+   * Fetch the active next-block DVM signing parameters from defid via Ocean's RPC passthrough.
+   *
+   * @returns {Promise<SigningInfo>}
+   */
+  async getSigningInfo (): Promise<SigningInfo> {
+    return await this.call<SigningInfo>('getsigninginfo', [], 'number')
   }
 }

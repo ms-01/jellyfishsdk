@@ -1,7 +1,9 @@
+import BigNumber from 'bignumber.js'
 import { TestAccountProvider } from './account.mock'
 import { TestNodeProvider } from './node.mock'
 import { WalletAccount } from '../src'
-import { OP_CODES } from '@defichain/jellyfish-transaction'
+import { OP_CODES, SIGHASH, Transaction, Vout } from '@defichain/jellyfish-transaction'
+import { TransactionSigner } from '@defichain/jellyfish-transaction-signature'
 import { RegTest } from '@defichain/jellyfish-network'
 
 describe('provide different account', () => {
@@ -140,5 +142,40 @@ describe("WalletAccount: 44'/1129'/0'", () => {
 
     const valid = await account.verify(hash, signature)
     expect(valid).toStrictEqual(true)
+  })
+
+  it('should default to SIGHASH.ALL and forward SignOption on signTx', async () => {
+    const script = await account.getScript()
+    const txn: Transaction = {
+      version: 4,
+      vin: [{
+        txid: '9f96ade4b41d5433f4eda31e1738ec2b36f6e7d1420d94a6af99801a88f7f7ff',
+        index: 0,
+        script: { stack: [] },
+        sequence: 0xffffffff
+      }],
+      vout: [{
+        value: new BigNumber('5.98'),
+        script,
+        tokenId: 0
+      }],
+      lockTime: 0
+    }
+    const prevout: Vout = {
+      value: new BigNumber('6'),
+      script,
+      tokenId: 0
+    }
+
+    const legacy = await account.signTx(txn, [prevout])
+    expect(legacy.witness[0].scripts[0].hex.slice(-2)).toStrictEqual('01')
+
+    const forkIdOption = { sigHashType: SIGHASH.ALL_FORKID, forkId: 0x004446 }
+    const postDf25 = await account.signTx(txn, [prevout], forkIdOption)
+    const expected = await TransactionSigner.signPrevoutsWithEllipticPairs(txn, [prevout], [account], forkIdOption)
+
+    expect(postDf25.witness[0].scripts[0].hex.slice(-2)).toStrictEqual('41')
+    expect(postDf25.witness[0].scripts[0].hex).toStrictEqual(expected.witness[0].scripts[0].hex)
+    expect(postDf25.witness[0].scripts[0].hex).not.toStrictEqual(legacy.witness[0].scripts[0].hex)
   })
 })

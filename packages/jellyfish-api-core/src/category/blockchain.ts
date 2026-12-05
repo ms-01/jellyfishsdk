@@ -21,6 +21,16 @@ export class Blockchain {
   }
 
   /**
+   * Returns the active next-block DVM signing parameters, including the
+   * pre-computed sighash lookup table and 24-bit fork_id.
+   *
+   * @return {Promise<SigningInfo>}
+   */
+  async getSigningInfo (): Promise<SigningInfo> {
+    return await this.client.call('getsigninginfo', [], 'number')
+  }
+
+  /**
    * Get a hash of block in best-block-chain at height provided.
    *
    * @param {number} height
@@ -539,4 +549,22 @@ export interface ChainTxStats {
   window_tx_count: number
   window_interval: number
   txrate: number
+}
+
+export interface DvmSigHashTable {
+  ALL: string
+  NONE: string
+  SINGLE: string
+  ALL_ANYONECANPAY: string
+  NONE_ANYONECANPAY: string
+  SINGLE_ANYONECANPAY: string
+  fork_id: string
+}
+
+export interface SigningInfo {
+  blocks: number
+  next_block_height: number
+  df25_height: number
+  forkid_active: boolean
+  dvm_sighash: DvmSigHashTable
 }

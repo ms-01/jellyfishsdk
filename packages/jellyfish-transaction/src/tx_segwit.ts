@@ -1,6 +1,6 @@
 import BigNumber from 'bignumber.js'
 import { SmartBuffer } from 'smart-buffer'
-import { Script, SIGHASH } from './tx'
+import { Script } from './tx'
 import { BufferComposer, ComposableBuffer } from '@defichain/jellyfish-buffer'
 import { CScript } from './tx_composer'
 
@@ -26,7 +26,7 @@ export interface WitnessProgram {
   sequence: number // -------------------| 4 bytes  - vin[n].sequence
   hashOutputs: string // ----------------| 32 bytes - dSHA256([vout[0].{value,script},vout[1].{value,script},...)
   lockTime: number // -------------------| 4 bytes  - txn.lockTime
-  hashType: SIGHASH // ------------------| 4 bytes  - SIGHASH
+  hashType: number // -------------------| 4 bytes  - SIGHASH | (forkId << 8)
 }
 
 /**

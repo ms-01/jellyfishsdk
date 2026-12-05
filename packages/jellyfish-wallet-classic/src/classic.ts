@@ -1,7 +1,7 @@
 import { WalletEllipticPair } from '@defichain/jellyfish-wallet'
 import { EllipticPair } from '@defichain/jellyfish-crypto'
 import { SIGHASH, Transaction, TransactionSegWit, Vout } from '@defichain/jellyfish-transaction'
-import { TransactionSigner } from '@defichain/jellyfish-transaction-signature'
+import { SignOption, TransactionSigner } from '@defichain/jellyfish-transaction-signature'
 
 /**
  * WalletClassic extends WalletEllipticPair with a simple classic implementation.
@@ -57,10 +57,11 @@ export class WalletClassic implements WalletEllipticPair {
    *
    * @param {Transaction} transaction to sign
    * @param {Vout[]} prevouts of the transaction to fund this transaction
+   * @param {SignOption} [option] optional signing options (defaults to SIGHASH.ALL when omitted)
    * @return {TransactionSegWit} a signed transaction
    */
-  async signTx (transaction: Transaction, prevouts: Vout[]): Promise<TransactionSegWit> {
-    return await TransactionSigner.signPrevoutsWithEllipticPairs(transaction, prevouts, prevouts.map(() => this), {
+  async signTx (transaction: Transaction, prevouts: Vout[], option?: SignOption): Promise<TransactionSegWit> {
+    return await TransactionSigner.signPrevoutsWithEllipticPairs(transaction, prevouts, prevouts.map(() => this), option ?? {
       sigHashType: SIGHASH.ALL
     })
   }

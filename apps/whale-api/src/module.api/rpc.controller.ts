@@ -44,7 +44,8 @@ export class MethodWhitelist implements PipeTransform {
     'listgovproposals',
     'listgovproposalvotes',
     'vmmap',
-    'gettxout'
+    'gettxout',
+    'getsigninginfo'
   ]
 
   transform (value: string, metadata: ArgumentMetadata): string {

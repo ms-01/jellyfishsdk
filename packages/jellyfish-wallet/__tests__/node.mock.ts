@@ -1,6 +1,6 @@
 import { WalletHdNode, WalletHdNodeProvider } from '../src'
 import { SIGHASH, Transaction, TransactionSegWit, Vout } from '@defichain/jellyfish-transaction'
-import { TransactionSigner } from '@defichain/jellyfish-transaction-signature'
+import { SignOption, TransactionSigner } from '@defichain/jellyfish-transaction-signature'
 import { Elliptic, EllipticPair } from '@defichain/jellyfish-crypto'
 
 /**
@@ -37,8 +37,8 @@ export class TestNode implements WalletHdNode {
     return await this.ellipticPair.verify(hash, derSignature)
   }
 
-  async signTx (transaction: Transaction, prevouts: Vout[]): Promise<TransactionSegWit> {
-    return await TransactionSigner.signPrevoutsWithEllipticPairs(transaction, prevouts, prevouts.map(() => this), {
+  async signTx (transaction: Transaction, prevouts: Vout[], option?: SignOption): Promise<TransactionSegWit> {
+    return await TransactionSigner.signPrevoutsWithEllipticPairs(transaction, prevouts, prevouts.map(() => this), option ?? {
       sigHashType: SIGHASH.ALL
     })
   }

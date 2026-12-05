@@ -9,6 +9,12 @@ export enum SigHashType {
   ALL_ANYONECANPAY = 'ALL|ANYONECANPAY',
   NONE_ANYONECANPAY = 'NONE|ANYONECANPAY',
   SINGLE_ANYONECANPAY = 'SINGLE|ANYONECANPAY',
+  ALL_FORKID = 'ALL|FORKID',
+  NONE_FORKID = 'NONE|FORKID',
+  SINGLE_FORKID = 'SINGLE|FORKID',
+  ALL_FORKID_ANYONECANPAY = 'ALL|FORKID|ANYONECANPAY',
+  NONE_FORKID_ANYONECANPAY = 'NONE|FORKID|ANYONECANPAY',
+  SINGLE_FORKID_ANYONECANPAY = 'SINGLE|FORKID|ANYONECANPAY',
 }
 
 /**
@@ -79,11 +85,13 @@ export class RawTx {
     privKeys: string[],
     options: SignRawTxWithKeyOptions = {}
   ): Promise<SignRawTxWithKeyResult> {
-    const { prevTxs = [], sigHashType = SigHashType.ALL } = options
+    const { prevTxs = [], sigHashType } = options
+    const params: unknown[] = [rawTx, privKeys, prevTxs]
+    if (sigHashType !== undefined) {
+      params.push(sigHashType)
+    }
 
-    return await this.client.call('signrawtransactionwithkey', [
-      rawTx, privKeys, prevTxs, sigHashType
-    ], 'number')
+    return await this.client.call('signrawtransactionwithkey', params, 'number')
   }
 
   /**

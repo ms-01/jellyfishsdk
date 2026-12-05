@@ -4,10 +4,12 @@ import { Network } from '@defichain/jellyfish-network'
 import { P2WPKHTransactionBuilder } from '@defichain/jellyfish-transaction-builder'
 import { WhaleFeeRateProvider } from './feerate'
 import { WhalePrevoutProvider } from './prevout'
+import { WhaleSigningInfoProvider } from './signing_info'
 
 export class WhaleWalletAccount extends WalletAccount {
   protected readonly feeRateProvider: WhaleFeeRateProvider
   protected readonly prevoutProvider: WhalePrevoutProvider
+  public readonly signingInfoProvider: WhaleSigningInfoProvider
 
   constructor (
     public readonly client: WhaleApiClient,
@@ -18,6 +20,7 @@ export class WhaleWalletAccount extends WalletAccount {
     super(walletEllipticPair, network)
     this.feeRateProvider = new WhaleFeeRateProvider(client)
     this.prevoutProvider = new WhalePrevoutProvider(this, prevoutSize)
+    this.signingInfoProvider = new WhaleSigningInfoProvider(client)
   }
 
   async isActive (): Promise<boolean> {
@@ -29,7 +32,7 @@ export class WhaleWalletAccount extends WalletAccount {
   withTransactionBuilder (): P2WPKHTransactionBuilder {
     return new P2WPKHTransactionBuilder(this.feeRateProvider, this.prevoutProvider, {
       get: (_) => this
-    }, this.network)
+    }, this.network, this.signingInfoProvider)
   }
 }
 

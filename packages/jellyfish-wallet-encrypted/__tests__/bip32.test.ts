@@ -1,7 +1,8 @@
 import BigNumber from 'bignumber.js'
 import { EncryptedHdNodeProvider, EncryptedMnemonicHdNode, PrivateKeyEncryption } from '../src'
 import { MnemonicHdNode, MnemonicHdNodeProvider } from '@defichain/jellyfish-wallet-mnemonic'
-import { OP_CODES, Transaction, Vout } from '@defichain/jellyfish-transaction'
+import { OP_CODES, SIGHASH, Transaction, Vout } from '@defichain/jellyfish-transaction'
+import { TransactionSigner } from '@defichain/jellyfish-transaction-signature'
 import { HASH160 } from '@defichain/jellyfish-crypto'
 
 const regTestBip32Options = {
@@ -277,6 +278,25 @@ describe('24 words: abandon x23 art with passphrase "jellyfish-wallet-encrypted"
       expect(signed.witness[0].scripts.length).toStrictEqual(2)
 
       expect(signed.witness[0].scripts[0].hex).toStrictEqual('30440220185e6303835b2031806ffc3bead6c2979bbfb8cb76cce7eaabd0455c247fb74402203eb29b1ce28c3095fbd061fe304c2a14cae23f7b6be518c8f6d531e5648df4ab01')
+      expect(signed.witness[0].scripts[1].hex).toStrictEqual('0357e2eb9dee0792a24c7a9047bd05e28acd7a9275bc2b33916b1e434993f5db96')
+    })
+
+    it('should sign tx with SIGHASH.ALL_FORKID and forkId', async () => {
+      const nodePrevout: Vout = {
+        ...prevout,
+        script: {
+          stack: [
+            OP_CODES.OP_0,
+            OP_CODES.OP_PUSHDATA(HASH160(await node.publicKey()), 'little')
+          ]
+        }
+      }
+      const option = { sigHashType: SIGHASH.ALL_FORKID, forkId: 0x004446 }
+      const signed = await node.signTx(transaction, [nodePrevout], option)
+      const expected = await TransactionSigner.signPrevoutsWithEllipticPairs(transaction, [nodePrevout], [node], option)
+
+      expect(signed.witness[0].scripts[0].hex.slice(-2)).toStrictEqual('41')
+      expect(signed.witness[0].scripts[0].hex).toStrictEqual(expected.witness[0].scripts[0].hex)
       expect(signed.witness[0].scripts[1].hex).toStrictEqual('0357e2eb9dee0792a24c7a9047bd05e28acd7a9275bc2b33916b1e434993f5db96')
     })
   })

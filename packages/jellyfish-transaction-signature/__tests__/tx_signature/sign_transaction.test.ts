@@ -147,9 +147,40 @@ describe('sign transaction', () => {
     })
   })
 
-  it('should fail if not using SIGHASH.ALL as it is not yet supported', async () => {
-    return await expect(TransactionSigner.sign(transaction, [inputOption], {
-      sigHashType: SIGHASH.NONE
-    })).rejects.toThrow('currently only SIGHASH.ALL is supported')
+  describe('SIGHASH and forkId options', () => {
+    it('should sign with SIGHASH.NONE', async () => {
+      const signed = await TransactionSigner.sign(transaction, [inputOption], {
+        sigHashType: SIGHASH.NONE
+      })
+      expect(signed.witness[0].scripts[0].hex.slice(-2)).toStrictEqual('02')
+    })
+
+    it('should sign with SIGHASH.ALL_FORKID and DF25 forkId', async () => {
+      const legacy = await TransactionSigner.sign(transaction, [inputOption])
+      const postDf25 = await TransactionSigner.sign(transaction, [inputOption], {
+        sigHashType: SIGHASH.ALL_FORKID,
+        forkId: 0x004446
+      })
+
+      expect(legacy.witness[0].scripts[0].hex.slice(-2)).toStrictEqual('01')
+      expect(postDf25.witness[0].scripts[0].hex.slice(-2)).toStrictEqual('41')
+      expect(postDf25.witness[0].scripts[0].hex).not.toStrictEqual(legacy.witness[0].scripts[0].hex)
+    })
+
+    it('should reject invalid sigHashType and forkId options', async () => {
+      await expect(TransactionSigner.sign(transaction, [inputOption], {
+        sigHashType: SIGHASH.FORKID
+      })).rejects.toThrow('unsupported sigHashType')
+
+      await expect(TransactionSigner.sign(transaction, [inputOption], {
+        sigHashType: SIGHASH.ALL,
+        forkId: 0x004446
+      })).rejects.toThrow('non-zero forkId requires SIGHASH.FORKID')
+
+      await expect(TransactionSigner.sign(transaction, [inputOption], {
+        sigHashType: SIGHASH.ALL_FORKID,
+        forkId: 0x1000000
+      })).rejects.toThrow('invalid forkId')
+    })
   })
 })

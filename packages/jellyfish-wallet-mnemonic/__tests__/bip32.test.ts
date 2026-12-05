@@ -1,6 +1,7 @@
 import { MnemonicHdNode, MnemonicHdNodeProvider } from '../src'
 import BigNumber from 'bignumber.js'
-import { OP_CODES, Transaction, Vout } from '@defichain/jellyfish-transaction'
+import { OP_CODES, SIGHASH, Transaction, Vout } from '@defichain/jellyfish-transaction'
+import { TransactionSigner } from '@defichain/jellyfish-transaction-signature'
 import { HASH160 } from '@defichain/jellyfish-crypto'
 
 const regTestBip32Options = {
@@ -230,6 +231,25 @@ describe('24 words: abandon x23 art', () => {
       expect(signed.witness[0].scripts.length).toStrictEqual(2)
 
       expect(signed.witness[0].scripts[0].hex).toStrictEqual('304402204d8c2fe002b537d0b04d0ace2b11d308bed62328ae36f9a540ab6e870af64abf022058b9a9eb3c2aa5e09b8dedbce93ca6751fb3725aa0fc7cab37540153941eaf7001')
+      expect(signed.witness[0].scripts[1].hex).toStrictEqual(pubKey)
+    })
+
+    it('should sign tx with SIGHASH.ALL_FORKID and forkId', async () => {
+      const nodePrevout: Vout = {
+        ...prevout,
+        script: {
+          stack: [
+            OP_CODES.OP_0,
+            OP_CODES.OP_PUSHDATA(HASH160(await node.publicKey()), 'little')
+          ]
+        }
+      }
+      const option = { sigHashType: SIGHASH.ALL_FORKID, forkId: 0x004446 }
+      const signed = await node.signTx(transaction, [nodePrevout], option)
+      const expected = await TransactionSigner.signPrevoutsWithEllipticPairs(transaction, [nodePrevout], [node], option)
+
+      expect(signed.witness[0].scripts[0].hex.slice(-2)).toStrictEqual('41')
+      expect(signed.witness[0].scripts[0].hex).toStrictEqual(expected.witness[0].scripts[0].hex)
       expect(signed.witness[0].scripts[1].hex).toStrictEqual(pubKey)
     })
   })
