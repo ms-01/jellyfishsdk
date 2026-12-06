@@ -20,7 +20,7 @@ export class WhaleWalletAccount extends WalletAccount {
     super(walletEllipticPair, network)
     this.feeRateProvider = new WhaleFeeRateProvider(client)
     this.prevoutProvider = new WhalePrevoutProvider(this, prevoutSize)
-    this.signingInfoProvider = new WhaleSigningInfoProvider(client)
+    this.signingInfoProvider = new WhaleSigningInfoProvider(client, { network: network.name })
   }
 
   async isActive (): Promise<boolean> {
